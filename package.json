@@ -1,0 +1,29 @@
+{
+  "name": "karizmi-monorepo",
+  "version": "1.5.0",
+  "private": true,
+  "description": "Karizmi by Terakarsa — Web-First Computer-Based Testing Platform (Phase 1-3)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,cyan \"npm run dev -w @karizmi/api\" \"npm run dev -w @karizmi/web\"",
+    "dev:api": "npm run dev -w @karizmi/api",
+    "dev:web": "npm run dev -w @karizmi/web",
+    "build": "npm run build -w @karizmi/shared && npm run build -w @karizmi/api && npm run build -w @karizmi/web",
+    "typecheck": "npm run typecheck -w @karizmi/shared && npm run typecheck -w @karizmi/api && npm run typecheck -w @karizmi/web",
+    "test": "npm run test -w @karizmi/shared && npm run test -w @karizmi/api",
+    "db:migrate": "npm run db:migrate -w @karizmi/api",
+    "db:seed": "npm run db:seed -w @karizmi/api",
+    "docker:up": "docker compose up -d postgres minio",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  }
+}
