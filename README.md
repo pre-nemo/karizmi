@@ -127,6 +127,41 @@ Repositori ini menggunakan npm workspaces. Jalankan semua perintah dari root.
 | Port 4000 sudah dipakai | Ubah `PORT` di `.env` dan set variabel lingkungan `API_PROXY_TARGET` ke alamat API baru di terminal yang menjalankan Vite. |
 | Peserta diminta memindahkan perangkat | Di **Pantau Ruang**, pilih ujian dan peserta. Pilih **Tindakan → Pindah perangkat**, isi alasan, lalu klik **Terapkan**. Minta peserta masuk kembali. |
 
+## CI/CD
+
+[GitHub Actions](.github/workflows/ci.yml) menjalankan pemeriksaan pada pull request, push ke `main`, dan **Run workflow**. Tag seperti `v1.5.1` menjalankan pemeriksaan yang sama sebelum mengirim kedua image ke GitHub Container Registry (GHCR). Hanya job rilis yang mendapat izin `packages: write`. Batasi pembuatan tag rilis ke pengelola repositori.
+
+Jalankan pemeriksaan yang sama dari root dengan Docker, Bash dan OpenSSL. Di Windows, gunakan Git Bash dengan Docker Desktop dalam mode Linux.
+
+```bash
+bash ci/verify.sh
+```
+
+Skrip membangun web dan API dengan Node.js 24, menjalankan TypeScript, lalu menerapkan migrasi dan data simulasi ke PostgreSQL 17 sementara. Pemeriksaan mencakup isolasi baca dua sekolah dengan nomor siswa yang sama, akses anonim ke audit, kesehatan API melalui Caddy, serta pemuatan JavaScript dan CSS. Suite lokal yang diabaikan Git tetap dijalankan terpisah.
+
+### Menjalankan rilis di server
+
+Publikasi image tidak mengubah server. GHCR menyimpan `ghcr.io/pre-nemo/karizmi-api` dan `ghcr.io/pre-nemo/karizmi-web` dengan tag versi dan `sha-<commit>`. Untuk paket privat, masuk ke GHCR di server dengan akses baca.
+
+1. Salin [compose.release.yml](compose.release.yml) ke server. Siapkan PostgreSQL dengan peran `karizmi_app` dan cadangan yang dapat dipulihkan.
+2. Buat `.env.release` di samping berkas Compose. Isi `KARIZMI_VERSION` dengan tag yang sudah terbit, `DATABASE_URL` dengan koneksi aplikasi yang dapat dijangkau kontainer, serta `APP_ORIGIN` dan `API_PUBLIC_URL` dengan alamat HTTPS publik. Gunakan nilai acak berbeda minimal 32 karakter untuk `SESSION_SECRET`, `CSRF_SECRET` dan `MFA_ENCRYPTION_KEY`. Atur `METRICS_TOKEN` atau `METRICS_ENABLED=false`. Batasi izin baca berkas ini.
+3. Sediakan `DATABASE_ADMIN_URL` lewat pengelola rahasia hanya untuk perintah migrasi. Jalankan langkah berikut di Bash dan hentikan jika ada kegagalan.
+
+```bash
+release() { docker compose --env-file .env.release -f compose.release.yml "$@"; }
+(
+  export DATABASE_ADMIN_URL="${DATABASE_ADMIN_URL:?Koneksi migrasi diperlukan}"
+  release pull &&
+  release run --rm --no-deps -e DATABASE_ADMIN_URL api node dist/db/migrate.js &&
+  release up -d --wait &&
+  curl -fsS http://127.0.0.1:8080/api/health
+)
+```
+
+Arahkan reverse proxy HTTPS server ke `127.0.0.1:8080`. Unggahan berada di volume `uploads`. Jangan jalankan seed simulasi di produksi.
+
+**Rollback** — Jika skema masih kompatibel, kembalikan `KARIZMI_VERSION` ke tag sebelumnya lalu jalankan `release pull && release up -d --wait`. Periksa kembali endpoint kesehatan. Penggantian image tidak membatalkan migrasi database.
+
 ## Batas penggunaan
 
 Gunakan data sintetis selama pengembangan. Jangan memasukkan `.env`, data peserta, atau unggahan lokal ke Git. Sebelum menerapkan aplikasi di sekolah, siapkan HTTPS, rahasia sesi dan MFA yang berbeda, cookie aman, serta token metrik jika metrik diaktifkan.
