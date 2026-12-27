@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: karizmi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: karizmi
+      POSTGRES_USER: karizmi_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-karizmi_dev_admin_pass}
+      KARIZMI_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-karizmi_dev_app_pass}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - karizmi_pgdata:/var/lib/postgresql/data
+      - ./apps/api/migrations/000_create_app_role.sh:/docker-entrypoint-initdb.d/000_create_app_role.sh:ro
+    command:
+      - "postgres"
+      - "-c"
+      - "synchronous_commit=on"
+      - "-c"
+      - "wal_level=replica"
+      - "-c"
+      - "max_connections=200"
+      - "-c"
+      - "shared_buffers=256MB"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U karizmi_admin -d karizmi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: karizmi-minio
+    restart: unless-stopped
+    user: "0:0"
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-karizmi_minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-karizmi_minio_secret_dev}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - karizmi_minio:/data
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: karizmi-caddy
+    profiles: ["production"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./apps/web/dist:/srv/web:ro
+      - karizmi_caddy_data:/data
+      - karizmi_caddy_config:/config
+    depends_on:
+      - postgres
+
+volumes:
+  karizmi_pgdata:
+  karizmi_minio:
+  karizmi_caddy_data:
+  karizmi_caddy_config:
