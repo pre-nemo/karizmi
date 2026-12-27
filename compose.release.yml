@@ -1,0 +1,29 @@
+name: karizmi-release
+services:
+  api:
+    image: ${KARIZMI_REGISTRY:-ghcr.io/pre-nemo/karizmi}-api:${KARIZMI_VERSION:?Set KARIZMI_VERSION}
+    env_file: .env.release
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4000"
+      COOKIE_SECURE: "true"
+    volumes:
+      - uploads:/app/apps/api/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(async r => { if (!r.ok || (await r.json()).status !== 'ok') process.exit(1) })"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  web:
+    image: ${KARIZMI_REGISTRY:-ghcr.io/pre-nemo/karizmi}-web:${KARIZMI_VERSION:?Set KARIZMI_VERSION}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
+volumes:
+  uploads:
