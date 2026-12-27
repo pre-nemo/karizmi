@@ -1,0 +1,52 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+.npmrc
+
+# Dependencies & Build
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Local dev data & backups
+data/
+backups/
+*.sql.gz
+*.dump
+*.bak
+*.sqlite*
+
+# Local test suites and browser reports
+__tests__/
+tests/
+*.test.*
+*.spec.*
+scripts/load-test-k6.js
+.playwright-mcp/
+playwright-report/
+test-results/
+.nyc_output/
+
+# Private research, project notes and tooling
+/RESEARCH/
+/AGENTS.md
+/DESIGN.md
+/PRD.md
+/SECURITY_AUDIT.md
+/UI-AUDIT.md
+.idea/
+.vscode/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
