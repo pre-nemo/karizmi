@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+  DO \$\$
+  BEGIN
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'karizmi_app') THEN
+      CREATE ROLE karizmi_app LOGIN PASSWORD '${KARIZMI_APP_PASSWORD:-karizmi_dev_app_pass}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+    END IF;
+  END
+  \$\$;
+
+  GRANT CONNECT ON DATABASE ${POSTGRES_DB} TO karizmi_app;
+  GRANT USAGE ON SCHEMA public TO karizmi_app;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO karizmi_app;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO karizmi_app;
+EOSQL
