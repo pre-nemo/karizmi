@@ -1,0 +1,51 @@
+name: Karizmi CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref_type != 'tag' || github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - &verify
+        name: Build, typecheck, migrate and verify both images
+        run: bash ci/verify.sh
+
+  release:
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *checkout
+      - *verify
+      - name: Publish verified images to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for service in api web; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service"
+            for tag in "$GITHUB_REF_NAME" "sha-$GITHUB_SHA"; do
+              docker tag "karizmi-$service:ci" "$image:$tag"
+              docker push "$image:$tag"
+            done
+          done
